@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GomVideo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff4d6d'/><path d='M16 7v12m0 0-5-5m5 5 5-5M9 24h14' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<script>
+  // Đặt theme trước khi vẽ để tránh nháy màu.
+  document.documentElement.dataset.theme = localStorage.theme ||
+    (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+</script>
+<style>
+  :root {
+    --accent: #ff4d6d; --accent-2: #ff8a5c; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444; --info: #3b82f6;
+    --radius: 16px; --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  [data-theme="dark"] {
+    --bg: #0b0d12; --bg-glow-1: rgba(255,77,109,.16); --bg-glow-2: rgba(59,130,246,.12);
+    --card: rgba(22,25,33,.72); --card-solid: #161921; --border: rgba(255,255,255,.08); --border-strong: rgba(255,255,255,.16);
+    --text: #eef0f5; --muted: #8b92a3; --input: rgba(255,255,255,.04); --hover: rgba(255,255,255,.06);
+    --track: rgba(255,255,255,.08); --shadow: 0 20px 50px rgba(0,0,0,.45);
+  }
+  [data-theme="light"] {
+    --bg: #f4f5f8; --bg-glow-1: rgba(255,77,109,.10); --bg-glow-2: rgba(59,130,246,.08);
+    --card: rgba(255,255,255,.82); --card-solid: #ffffff; --border: rgba(15,23,42,.08); --border-strong: rgba(15,23,42,.16);
+    --text: #141821; --muted: #667085; --input: rgba(15,23,42,.03); --hover: rgba(15,23,42,.05);
+    --track: rgba(15,23,42,.08); --shadow: 0 20px 50px rgba(15,23,42,.10);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--font); color: var(--text); background: var(--bg); min-height: 100vh; font-size: 14px;
+    background-image: radial-gradient(900px 500px at 10% -10%, var(--bg-glow-1), transparent 60%),
+                      radial-gradient(800px 500px at 100% 0%, var(--bg-glow-2), transparent 60%);
+    background-attachment: fixed; transition: background-color .25s, color .25s;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  /* Header */
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .logo { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+          background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 24px rgba(255,77,109,.35); }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
+          border: 1px solid var(--border); background: var(--card); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .dot.bad { background: var(--err); }
+  .icon-btn { width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--border); background: var(--card);
+              display: grid; place-items: center; transition: background .15s, border-color .15s; }
+  .icon-btn:hover { background: var(--hover); border-color: var(--border-strong); }
+  .icon-btn svg { width: 18px; height: 18px; }
+
+  /* Layout */
+  .grid { display: grid; grid-template-columns: 1fr 300px; gap: 18px; align-items: start; }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+          backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+          box-shadow: var(--shadow); }
+  .card-h { display: flex; align-items: center; gap: 10px; padding: 16px 18px 0; }
+  .card-h h2 { margin: 0; font-size: 15px; }
+  .card-b { padding: 14px 18px 18px; }
+  .stack { display: grid; gap: 18px; }
+
+  /* Ô nhập */
+  textarea { width: 100%; min-height: 110px; resize: vertical; padding: 14px; border-radius: 12px;
+             border: 1px solid var(--border); background: var(--input); outline: none; line-height: 1.5; }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,77,109,.15); }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--input); border: 1px solid var(--border); }
+  .seg button { border: 0; background: transparent; padding: 7px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+  .seg button.on { background: var(--card-solid); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .btn { border: 1px solid var(--border); background: var(--card-solid); padding: 9px 14px; border-radius: 11px; font-weight: 500;
+         display: inline-flex; align-items: center; gap: 7px; transition: transform .1s, background .15s, border-color .15s; }
+  .btn:hover { border-color: var(--border-strong); background: var(--hover); }
+  .btn:active { transform: scale(.98); }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border: 0;
+                 box-shadow: 0 6px 18px rgba(255,77,109,.35); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.sm { padding: 6px 10px; font-size: 13px; border-radius: 9px; }
+  .btn svg { width: 15px; height: 15px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+  kbd { font-family: inherit; font-size: 11px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border-strong); background: var(--input); }
+
+  /* Công tắc */
+  .switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; user-select: none; color: var(--muted); }
+  .switch input { display: none; }
+  .switch .tr { width: 36px; height: 20px; border-radius: 999px; background: var(--track); position: relative; transition: background .2s; }
+  .switch .tr::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+                       background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .switch input:checked + .tr { background: var(--accent); }
+  .switch input:checked + .tr::after { transform: translateX(16px); }
+  .switch input:checked ~ span { color: var(--text); }
+
+  /* Hàng chờ */
+  .counts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .count { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--input); border: 1px solid var(--border); color: var(--muted); }
+  .count b { color: var(--text); }
+  .list { display: grid; gap: 8px; }
+  .job { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 12px;
+         border-radius: 13px; border: 1px solid var(--border); background: var(--input); animation: pop .25s ease; }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px); } }
+  .pf { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 16px; }
+  .job .main { min-width: 0; }
+  .job .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .job .meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 6px; font-weight: 600; }
+  .st-queued .tag.s { background: var(--track); color: var(--muted); }
+  .st-starting .tag.s, .st-downloading .tag.s { background: rgba(59,130,246,.15); color: var(--info); }
+  .st-processing .tag.s { background: rgba(245,158,11,.15); color: var(--warn); }
+  .st-done .tag.s { background: rgba(34,197,94,.15); color: var(--ok); }
+  .st-skipped .tag.s, .st-canceled .tag.s { background: var(--track); color: var(--muted); }
+  .st-error .tag.s { background: rgba(239,68,68,.15); color: var(--err); }
+  .bar { height: 5px; border-radius: 999px; background: var(--track); margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .4s; }
+  .st-done .bar i { background: var(--ok); }
+  .st-processing .bar i, .st-starting .bar i { width: 100% !important; opacity: .5; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .2; } }
+  .media { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .media span { padding: 2px 8px; border-radius: 6px; background: var(--track); white-space: nowrap; }
+  .media b { color: var(--text); }
+  .media .orig { background: rgba(34,197,94,.15); color: var(--ok); font-weight: 600; }
+  .err { color: var(--err); font-size: 12.5px; margin-top: 6px; word-break: break-word; }
+  .tip { color: var(--text); font-size: 12.5px; margin-top: 4px; padding: 7px 10px; border-radius: 9px; background: rgba(245,158,11,.10); border: 1px solid rgba(245,158,11,.25); }
+  .acts { display: flex; gap: 4px; }
+  .acts .icon-btn { width: 32px; height: 32px; border-radius: 9px; background: transparent; }
+  .acts .icon-btn svg { width: 16px; height: 16px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  .empty svg { width: 44px; height: 44px; opacity: .5; }
+
+  /* Nền tảng */
+  .plat { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+  .plat:last-child { border-bottom: 0; }
+  .plat .pf { width: 30px; height: 30px; border-radius: 8px; font-size: 13px; }
+  .plat b { display: block; font-size: 13.5px; }
+  .plat small { color: var(--muted); font-size: 12px; }
+  .plat small.need { color: var(--warn); }
+
+  /* Hộp thoại */
+  dialog { border: 1px solid var(--border); border-radius: 18px; padding: 0; width: min(560px, 94vw); background: var(--card-solid); color: var(--text); box-shadow: var(--shadow); }
+  dialog::backdrop { background: rgba(0,0,0,.45); backdrop-filter: blur(3px); }
+  .dlg-h { display: flex; align-items: center; padding: 18px 20px 6px; }
+  .dlg-h h3 { margin: 0; font-size: 17px; }
+  .dlg-b { padding: 6px 20px 8px; max-height: 70vh; overflow: auto; }
+  .dlg-f { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px 18px; }
+  .field { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .field:last-child { border-bottom: 0; }
+  .field > label.l { display: block; font-weight: 600; margin-bottom: 7px; }
+  .field .d { color: var(--muted); font-size: 12.5px; margin-top: 6px; line-height: 1.5; }
+  .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=text], select { padding: 8px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--input); outline: none; }
+  input[type=text] { flex: 1; min-width: 200px; }
+  select option { background: var(--card-solid); }
+  .radios { display: flex; gap: 14px; flex-wrap: wrap; }
+  .radios label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+  /* Thông báo */
+  #toasts { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; z-index: 50; }
+  .toast { padding: 11px 15px; border-radius: 12px; background: var(--card-solid); border: 1px solid var(--border-strong);
+           box-shadow: var(--shadow); max-width: 360px; animation: pop .2s ease; font-size: 13.5px; }
+  .toast.ok { border-left: 3px solid var(--ok); } .toast.err { border-left: 3px solid var(--err); } .toast.info { border-left: 3px solid var(--info); }
+  .banner { margin-bottom: 16px; padding: 12px 16px; border-radius: 12px; background: rgba(239,68,68,.10); border: 1px solid rgba(239,68,68,.3); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+    </div>
+    <div class="brand">
+      <h1>GomVideo</h1>
+      <p>Dán link là tải: YouTube, TikTok, Douyin, Facebook, Instagram, Bilibili, Xiaohongshu…</p>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill" id="status"><span class="dot"></span><span>Đang kết nối…</span></span>
+    <button class="icon-btn" id="themeBtn" title="Đổi giao diện sáng/tối"></button>
+    <button class="icon-btn" id="settingsBtn" title="Cài đặt">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <div class="banner" id="offline" hidden>Mất kết nối tới GomVideo. Hãy mở lại <b>start.bat</b>.</div>
+
+  <div class="grid">
+    <div class="stack">
+      <section class="card">
+        <div class="card-h"><h2>Thêm link</h2></div>
+        <div class="card-b">
+          <textarea id="urls" placeholder="Dán một hoặc nhiều link vào đây, mỗi dòng một link.&#10;Có thể dán nguyên đoạn chia sẻ của Douyin/Xiaohongshu, app tự lọc ra link."></textarea>
+          <div class="row">
+            <div class="seg" id="quality">
+              <button data-q="best" class="on" title="Bản cao nhất nền tảng có: độ phân giải, fps, bitrate cao nhất. Không nén lại.">Video gốc</button>
+              <button data-q="audio" title="Tách nguyên luồng âm thanh gốc, không chuyển đổi.">Âm thanh gốc</button>
+            </div>
+            <label class="switch" title="Sao chép link ở bất kỳ đâu, quay lại tab này là link tự vào hàng chờ">
+              <input type="checkbox" id="clipToggle"><span class="tr"></span><span>Tự bắt link từ clipboard</span>
+            </label>
+            <div class="spacer"></div>
+            <button class="btn primary" id="addBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              Thêm vào hàng chờ
+            </button>
+          </div>
+          <div class="hint">Mẹo: nhấn <kbd>Ctrl</kbd>+<kbd>V</kbd> ở bất kỳ đâu trên trang là link được thêm ngay · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> trong ô để thêm.</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h">
+          <h2>Hàng chờ</h2>
+          <div class="counts" id="counts"></div>
+          <div class="spacer"></div>
+          <button class="btn sm" id="openDirBtn" title="Mở thư mục lưu video">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            Mở thư mục
+          </button>
+          <button class="btn sm" id="clearBtn" title="Xoá các mục đã xong khỏi danh sách (không xoá file)">Dọn mục đã xong</button>
+        </div>
+        <div class="card-b">
+          <div class="list" id="list"></div>
+          <div class="empty" id="empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+            <div style="margin-top:8px">Chưa có video nào. Dán link ở trên để bắt đầu.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="card">
+      <div class="card-h"><h2>Nền tảng hỗ trợ</h2></div>
+      <div class="card-b" id="platforms"></div>
+    </aside>
+  </div>
+</div>
+
+<dialog id="settingsDlg">
+  <form method="dialog" id="settingsForm">
+    <div class="dlg-h"><h3>Cài đặt</h3><div class="spacer"></div>
+      <button type="button" class="icon-btn" onclick="this.closest('dialog').close()" title="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="dlg-b">
+      <div class="field">
+        <label class="l">Thư mục lưu video</label>
+        <div class="inline">
+          <input type="text" id="sDir">
+          <button type="button" class="btn sm" id="pickDir">Chọn…</button>
+        </div>
+        <div class="inline" style="margin-top:10px">
+          <label class="switch"><input type="checkbox" id="sSub"><span class="tr"></span><span>Chia thư mục con theo nền tảng</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <label class="l">Tải cùng lúc</label>
+        <select id="sConc"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+        <div class="d">Tải nhiều video cùng lúc nhanh hơn, nhưng đặt quá cao dễ bị nền tảng chặn tạm thời.</div>
+      </div>
+      <div class="field">
+        <label class="l">Giới hạn băng thông</label>
+        <select id="sRate">
+          <option value="0">Không giới hạn</option>
+          <option value="1">1 MB/s (~8 Mbps)</option>
+          <option value="2">2 MB/s (~16 Mbps)</option>
+          <option value="5">5 MB/s (~40 Mbps)</option>
+          <option value="10">10 MB/s (~80 Mbps)</option>
+          <option value="20">20 MB/s (~160 Mbps)</option>
+        </select>
+        <div class="d">Tổng tốc độ tối đa của cả hàng chờ, chia đều cho các video tải cùng lúc, để người khác trong nhà vẫn dùng mạng bình thường. Chỉ làm chậm, không ảnh hưởng chất lượng.</div>
+      </div>
+      <div class="field">
+        <label class="switch"><input type="checkbox" id="sNotify"><span class="tr"></span><span>Thông báo Windows khi tải xong</span></label>
+        <div class="d">Hiện thông báo ở góc màn hình khi cả hàng chờ tải xong, kèm số video lỗi nếu có. Cần giữ tab GomVideo mở (có thể thu nhỏ).</div>
+      </div>
+      <div class="field">
+        <label class="l">Link có kèm playlist</label>
+        <div class="radios">
+          <label><input type="radio" name="pl" value="1"> Chỉ tải video đó</label>
+          <label><input type="radio" name="pl" value="0"> Tải cả playlist</label>
+        </div>
+        <div class="inline" style="margin-top:10px">
+          <label class="switch"><input type="checkbox" id="sArch"><span class="tr"></span><span>Bỏ qua video đã tải trước đây</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <label class="l">Đăng nhập (cookie)</label>
+        <div class="radios">
+          <label><input type="radio" name="ck" value="none"> Không dùng</label>
+          <label><input type="radio" name="ck" value="browser"> Lấy từ trình duyệt</label>
+          <label><input type="radio" name="ck" value="file"> File cookies.txt</label>
+        </div>
+        <div id="ckBrowser" class="inline" style="margin-top:10px">
+          <select id="sBrowser">
+            <option value="firefox">Firefox (ổn định nhất)</option>
+            <option value="chrome">Chrome</option>
+            <option value="edge">Edge</option>
+            <option value="brave">Brave</option>
+            <option value="opera">Opera</option>
+            <option value="vivaldi">Vivaldi</option>
+            <option value="chromium">Chromium</option>
+          </select>
+        </div>
+        <div id="ckFile" class="inline" style="margin-top:10px">
+          <input type="file" id="ckUpload" accept=".txt" hidden>
+          <button type="button" class="btn sm" id="ckUploadBtn">Nạp cookies.txt…</button>
+          <button type="button" class="btn sm" id="ckDelete">Xoá file</button>
+          <span id="ckStatus" class="hint" style="margin:0"></span>
+        </div>
+        <div class="d">Dùng để tải video riêng tư, giới hạn tuổi, và các nền tảng hay đòi đăng nhập (Facebook, Instagram, Douyin, Xiaohongshu). App không bao giờ hỏi mật khẩu của bạn.<br>
+          <b>Lưu ý:</b> Chrome/Edge bản mới khoá cookie khi trình duyệt đang mở. Nếu báo lỗi, hãy dùng Firefox, hoặc cài tiện ích <i>“Get cookies.txt LOCALLY”</i> để xuất file rồi nạp vào đây.</div>
+      </div>
+      <div class="field">
+        <label class="l">Bộ tải yt-dlp</label>
+        <div class="inline"><span id="ytVer" class="hint" style="margin:0"></span><div class="spacer"></div>
+          <button type="button" class="btn sm" id="updateBtn">Cập nhật ngay</button></div>
+        <div class="d">Các nền tảng hay đổi cách chặn tải. Khi một trang bỗng dưng lỗi, bấm cập nhật trước tiên. Mỗi lần mở start.bat app cũng tự cập nhật.</div>
+      </div>
+      <div class="field">
+        <label class="switch"><input type="checkbox" id="sDns"><span class="tr"></span><span>Chế độ mạng tương thích</span></label>
+        <div class="d">Sửa lỗi “Resolving timed out” khi tải TikTok, Instagram… trên một số máy Windows. App tự bật khi gặp lỗi này, bạn không cần làm gì.</div>
+      </div>
+    </div>
+    <div class="dlg-f">
+      <button type="button" class="btn" onclick="this.closest('dialog').close()">Huỷ</button>
+      <button class="btn primary" value="save" id="saveSettings">Lưu</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toasts"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- API ----------
+async function api(path, body, method) {
+  const r = await fetch(path, {
+    method: method || (body === undefined ? "GET" : "POST"),
+    headers: { "x-gomvideo": "1", "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function toast(msg, kind = "info", ms = 3500) {
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.textContent = msg;
+  $("#toasts").append(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+// ---------- Nền tảng ----------
+const PLATFORMS = [
+  { key: "youtube", name: "YouTube", re: /youtube\.com|youtu\.be/i, ext: /youtube/i, bg: "#ff0033", ch: "▶", note: "Video, Shorts, playlist" },
+  { key: "tiktok", name: "TikTok", re: /tiktok\.com/i, ext: /tiktok/i, bg: "#111", ch: "♪", note: "Tải bản không logo khi có" },
+  { key: "douyin", name: "Douyin", re: /douyin\.com|iesdouyin/i, ext: /douyin/i, bg: "#1b1b2f", ch: "抖", note: "Không logo, không cần cookie" },
+  { key: "facebook", name: "Facebook", re: /facebook\.com|fb\.watch|fb\.com/i, ext: /facebook/i, bg: "#1877f2", ch: "f", note: "Video, Reels; riêng tư cần cookie" },
+  { key: "instagram", name: "Instagram", re: /instagram\.com/i, ext: /instagram/i, bg: "linear-gradient(135deg,#f58529,#dd2a7b,#8134af)", ch: "◎", note: "Reels, bài viết; thường cần cookie", need: 1 },
+  { key: "bilibili", name: "Bilibili", re: /bilibili\.com|b23\.tv/i, ext: /bili/i, bg: "#fb7299", ch: "B", note: "1080p+ cần cookie" },
+  { key: "xhs", name: "Xiaohongshu", re: /xiaohongshu\.com|xhslink\.com|rednote\.com/i, ext: /xiaohongshu/i, bg: "#ff2442", ch: "小", note: "Dán link chia sẻ (kể cả rednote.com)" },
+  { key: "x", name: "X (Twitter)", re: /(^|\/\/|\.)(x|twitter)\.com/i, ext: /twitter/i, bg: "#000", ch: "𝕏", note: "Video trong bài đăng" },
+];
+const OTHER = { key: "other", name: "Khác", bg: "#64748b", ch: "↓" };
+function platformOf(job) {
+  return PLATFORMS.find((p) => job.platform && p.ext.test(job.platform)) || PLATFORMS.find((p) => p.re.test(job.url)) || OTHER;
+}
+$("#platforms").innerHTML = PLATFORMS.map((p) => `
+  <div class="plat"><div class="pf" style="background:${p.bg}">${p.ch}</div>
+  <div><b>${p.name}</b><small class="${p.need ? "need" : ""}">${p.note}</small></div></div>`).join("") +
+  `<div class="plat"><div class="pf" style="background:${OTHER.bg}">+</div><div><b>Hơn 1.800 trang khác</b><small>Mọi trang mà yt-dlp hỗ trợ</small></div></div>`;
+
+// ---------- Theme ----------
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+function paintThemeBtn() { $("#themeBtn").innerHTML = document.documentElement.dataset.theme === "dark" ? SUN : MOON; }
+$("#themeBtn").onclick = () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  localStorage.theme = t;
+  paintThemeBtn();
+};
+paintThemeBtn();
+
+// ---------- Thêm link ----------
+let quality = localStorage.quality === "audio" ? "audio" : "best";
+function paintQuality() { document.querySelectorAll("#quality button").forEach((b) => b.classList.toggle("on", b.dataset.q === quality)); }
+$("#quality").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  quality = b.dataset.q;
+  localStorage.quality = quality;
+  paintQuality();
+};
+paintQuality();
+
+function extractUrls(text) {
+  const found = String(text).match(/https?:\/\/[^\s<>"'，。、！？「」【】（）]+/gi) || [];
+  return [...new Set(found.map((u) => u.replace(/[),.;!?]+$/, "")))];
+}
+
+async function addUrls(urls, source) {
+  if (!urls.length) { toast("Không tìm thấy link nào.", "err"); return false; }
+  try {
+    const r = await api("/api/jobs", { urls, quality });
+    const label = quality === "audio" ? "âm thanh gốc" : "video gốc";
+    if (r.added) toast(`${source === "clip" ? "Bắt được từ clipboard: " : "Đã thêm "}${r.added} link (${label})`, "ok");
+    else if (r.dup) toast("Link này đang có trong hàng chờ rồi.", "info");
+    refresh();
+    return true;
+  } catch (e) { toast("Lỗi: " + e.message, "err"); return false; }
+}
+
+$("#addBtn").onclick = async () => {
+  if (await addUrls(extractUrls($("#urls").value), "box")) $("#urls").value = "";
+};
+$("#urls").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#addBtn").click(); });
+
+// Ctrl+V ở bất kỳ đâu ngoài ô nhập.
+document.addEventListener("paste", (e) => {
+  if (e.target.closest("input, textarea, select") || $("#settingsDlg").open) return;
+  const urls = extractUrls(e.clipboardData.getData("text"));
+  if (urls.length) { e.preventDefault(); addUrls(urls, "paste"); }
+});
+
+// ---------- Tự bắt clipboard ----------
+let clipOn = localStorage.clip === "1";
+let lastClip = localStorage.lastClip || "";
+let clipWarned = false;
+$("#clipToggle").checked = clipOn;
+
+async function checkClipboard(fromClick) {
+  if (!clipOn || (!fromClick && (!document.hasFocus() || document.hidden))) return;
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text || text === lastClip) return;
+    lastClip = text;
+    localStorage.lastClip = text;
+    const urls = extractUrls(text);
+    if (urls.length) addUrls(urls, "clip");
+  } catch (e) {
+    if (!clipWarned) {
+      clipWarned = true;
+      toast("Trình duyệt chưa cho đọc clipboard. Bấm “Cho phép” khi được hỏi, hoặc dùng Ctrl+V trên trang.", "err", 6000);
+    }
+  }
+}
+$("#clipToggle").onchange = async (e) => {
+  clipOn = e.target.checked;
+  localStorage.clip = clipOn ? "1" : "0";
+  if (clipOn) {
+    clipWarned = false;
+    // Firefox/Safari hiện popup “Dán” mỗi lần đọc, nên chỉ Chrome/Edge mới tự bắt được.
+    if (!navigator.clipboard?.readText || !("permissions" in navigator)) {
+      toast("Trình duyệt này không cho tự đọc clipboard. Hãy dùng Ctrl+V trên trang.", "err", 6000);
+    } else {
+      toast("Đã bật. Sao chép link ở đâu cũng được, quay lại tab này là link tự vào hàng chờ.", "info", 5000);
+      checkClipboard(true);
+    }
+  }
+};
+window.addEventListener("focus", () => checkClipboard());
+setInterval(() => checkClipboard(), 1500);
+
+// ---------- Hàng chờ ----------
+const STATUS_TEXT = { queued: "Đang chờ", starting: "Đang chuẩn bị", downloading: "Đang tải", processing: "Đang xử lý",
+  done: "Xong", skipped: "Đã có", canceled: "Đã huỷ", error: "Lỗi" };
+const QUALITY_TEXT = { best: "Video gốc", audio: "Âm thanh gốc", mp3: "Âm thanh gốc" };
+const CODEC = { h264: "H.264", hevc: "H.265", av1: "AV1", vp9: "VP9", vp8: "VP8", aac: "AAC", opus: "Opus", mp3: "MP3", vorbis: "Vorbis", flac: "FLAC", eac3: "E-AC3", ac3: "AC3" };
+const fmtBr = (b) => !b ? "" : b >= 1e6 ? (b / 1e6).toFixed(1).replace(".", ",") + " Mbps" : Math.round(b / 1e3) + " kbps";
+function resLabel(w, h) {
+  const s = Math.min(w, h); // video dọc: lấy cạnh ngắn
+  return s >= 2160 ? "4K" : s >= 1440 ? "2K" : s ? s + "p" : "";
+}
+function mediaHtml(m) {
+  if (!m) return "";
+  const parts = [];
+  if (m.w) parts.push(`<b>${resLabel(m.w, m.h)}</b> ${m.w}×${m.h}`);
+  if (m.fps) parts.push(`${Math.round(m.fps)}fps`);
+  if (m.vcodec) parts.push(`${CODEC[m.vcodec] || m.vcodec.toUpperCase()} ${fmtBr(m.vbr)}`);
+  if (m.acodec) parts.push(`${CODEC[m.acodec] || m.acodec.toUpperCase()} ${fmtBr(m.abr)}`);
+  if (m.size) parts.push(fmtBytes(m.size));
+  return `<div class="media"><span class="orig" title="App luôn chọn bản cao nhất nền tảng cung cấp và không nén lại">✓ Bản gốc</span>${parts.map((p) => `<span>${p}</span>`).join("")}</div>`;
+}
+const ICON = {
+  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  retry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+};
+const fmtBytes = (b) => !b ? "" : b < 1024 ** 2 ? (b / 1024).toFixed(0) + " KB" : b < 1024 ** 3 ? (b / 1024 ** 2).toFixed(1) + " MB" : (b / 1024 ** 3).toFixed(2) + " GB";
+const fmtEta = (s) => !s ? "" : s < 60 ? `${Math.round(s)} giây` : s < 3600 ? `${Math.floor(s / 60)} phút ${Math.round(s % 60)} giây` : `${Math.floor(s / 3600)} giờ ${Math.floor((s % 3600) / 60)} phút`;
+
+function jobHtml(j) {
+  const pf = platformOf(j);
+  const active = ["starting", "downloading", "processing"].includes(j.status);
+  const meta = [`<span class="tag s">${STATUS_TEXT[j.status] || j.status}</span>`, `<span>${QUALITY_TEXT[j.quality] || j.quality}</span>`];
+  if (j.uploader) meta.push(`<span>${esc(j.uploader)}</span>`);
+  if (j.items > 1) meta.push(`<span>${j.items} video</span>`);
+  if (j.status === "downloading") {
+    meta.push(`<span>${j.progress.toFixed(1)}%</span>`);
+    if (j.total) meta.push(`<span>${fmtBytes(j.downloaded)} / ${fmtBytes(j.total)}</span>`);
+    if (j.speed) meta.push(`<span>${fmtBytes(j.speed)}/s</span>`);
+    if (j.eta) meta.push(`<span>còn ${fmtEta(j.eta)}</span>`);
+  }
+  if (j.status === "processing" && j.stage) meta.push(`<span>${/merge/i.test(j.stage) ? "Ghép hình và tiếng (không nén lại)" : /extractaudio/i.test(j.stage) ? "Tách âm thanh gốc" : /remux|convertor/i.test(j.stage) ? "Đóng gói MP4 (không nén lại)" : esc(j.stage)}</span>`);
+  const acts = [];
+  if (j.files.length || j.status === "done") acts.push(`<button class="icon-btn" data-a="open" title="Mở trong thư mục">${ICON.folder}</button>`);
+  if (["error", "canceled", "skipped", "done"].includes(j.status)) acts.push(`<button class="icon-btn" data-a="retry" title="Tải lại">${ICON.retry}</button>`);
+  if (active || j.status === "queued") acts.push(`<button class="icon-btn" data-a="cancel" title="Dừng">${ICON.stop}</button>`);
+  acts.push(`<button class="icon-btn" data-a="remove" title="Xoá khỏi danh sách (không xoá file)">${ICON.x}</button>`);
+  const showBar = active || j.status === "queued" || j.status === "done";
+  return `
+    <div class="pf" style="background:${pf.bg}">${pf.ch}</div>
+    <div class="main">
+      <div class="title" title="${esc(j.title || j.url)}">${esc(j.title || j.url)}</div>
+      <div class="meta">${meta.join("")}</div>
+      ${j.status === "done" && j.media ? mediaHtml(j.media) : showBar ? `<div class="bar"><i style="width:${j.status === "done" ? 100 : j.progress}%"></i></div>` : ""}
+      ${j.status === "error" ? `<div class="err">${esc(j.error)}</div>` : ""}
+      ${j.hint && (j.status === "error" || j.status === "skipped") ? `<div class="tip">💡 ${esc(j.hint)}</div>` : ""}
+    </div>
+    <div class="acts">${acts.join("")}</div>`;
+}
+
+const rows = new Map();
+function renderJobs(jobs) {
+  const list = $("#list");
+  const ordered = [...jobs].reverse(); // mới nhất lên đầu
+  const ids = new Set(ordered.map((j) => j.id));
+  for (const [id, row] of rows) if (!ids.has(id)) { row.el.remove(); rows.delete(id); }
+  ordered.forEach((j, i) => {
+    let row = rows.get(j.id);
+    if (!row) {
+      const el = document.createElement("div");
+      el.dataset.id = j.id;
+      row = { el, html: "" };
+      rows.set(j.id, row);
+    }
+    const html = jobHtml(j);
+    if (html !== row.html) { row.el.innerHTML = html; row.html = html; }
+    row.el.className = "job st-" + j.status;
+    if (list.children[i] !== row.el) list.insertBefore(row.el, list.children[i] || null);
+  });
+  $("#empty").hidden = jobs.length > 0;
+  const c = (f) => jobs.filter(f).length;
+  const n = { act: c((j) => ["starting", "downloading", "processing"].includes(j.status)), q: c((j) => j.status === "queued"),
+    ok: c((j) => j.status === "done"), err: c((j) => j.status === "error") };
+  $("#counts").innerHTML = jobs.length ? `<span class="count">Đang tải <b>${n.act}</b></span><span class="count">Chờ <b>${n.q}</b></span><span class="count">Xong <b>${n.ok}</b></span>` + (n.err ? `<span class="count" style="color:var(--err)">Lỗi <b>${n.err}</b></span>` : "") : "";
+  document.title = n.act || n.q ? `(${n.act + n.q}) GomVideo` : "GomVideo";
+}
+
+$("#list").onclick = async (e) => {
+  const b = e.target.closest("button[data-a]");
+  if (!b) return;
+  const id = b.closest(".job").dataset.id;
+  const a = b.dataset.a;
+  try {
+    if (a === "open") await api("/api/open", { id });
+    else await api(`/api/jobs/${id}/${a}`, {});
+    refresh();
+  } catch (err) { toast("Lỗi: " + err.message, "err"); }
+};
+$("#openDirBtn").onclick = () => api("/api/open", {});
+$("#clearBtn").onclick = async () => { await api("/api/clear", {}); refresh(); };
+
+// ---------- Trạng thái ----------
+let state = null;
+// Thông báo khi hàng chờ chuyển từ "đang bận" sang "xong hết".
+let busySince = 0;
+function maybeNotify(jobs) {
+  const busy = jobs.some((j) => ["queued", "starting", "downloading", "processing"].includes(j.status));
+  if (busy && !busySince) busySince = Date.now();
+  if (busy || !busySince) return;
+  const batch = jobs.filter((j) => j.finishedAt >= busySince);
+  busySince = 0;
+  if (localStorage.notify !== "1" || !("Notification" in window) || Notification.permission !== "granted" || !batch.length) return;
+  const ok = batch.filter((j) => j.status === "done").length, err = batch.filter((j) => j.status === "error").length;
+  const n = new Notification("GomVideo: đã tải xong", {
+    body: `${ok} video tải xong` + (err ? `, ${err} video lỗi` : "") + ". Bấm để mở GomVideo.",
+    tag: "gomvideo-done",
+  });
+  n.onclick = () => { window.focus(); n.close(); };
+}
+async function refresh() {
+  try {
+    state = await api("/api/state");
+    $("#offline").hidden = true;
+    renderJobs(state.jobs);
+    maybeNotify(state.jobs);
+    const st = $("#status");
+    const okYt = !!state.info.ytdlp, okFf = state.info.ffmpeg;
+    st.innerHTML = `<span class="dot ${okYt && okFf ? "" : "bad"}"></span><span>${okYt ? "yt-dlp " + esc(state.info.ytdlp) : "Thiếu yt-dlp"}${okFf ? "" : " · thiếu ffmpeg"}</span>`;
+  } catch {
+    $("#offline").hidden = false;
+  }
+}
+refresh();
+setInterval(refresh, 1000);
+
+// ---------- Cài đặt ----------
+const dlg = $("#settingsDlg");
+function paintCookieMode() {
+  const m = document.querySelector('input[name=ck]:checked')?.value;
+  $("#ckBrowser").hidden = m !== "browser";
+  $("#ckFile").hidden = m !== "file";
+}
+$("#settingsBtn").onclick = () => {
+  if (!state) return;
+  const s = state.settings;
+  $("#sDir").value = s.downloadDir;
+  $("#sSub").checked = s.subfolderByPlatform;
+  $("#sConc").value = String(s.concurrency);
+  $("#sArch").checked = s.useArchive;
+  document.querySelector(`input[name=pl][value="${s.noPlaylist ? 1 : 0}"]`).checked = true;
+  document.querySelector(`input[name=ck][value="${s.cookiesMode}"]`).checked = true;
+  $("#sBrowser").value = s.cookiesBrowser;
+  $("#sDns").checked = !!s.dnsFix;
+  $("#sRate").value = String(s.rateLimitMB || 0);
+  $("#sNotify").checked = localStorage.notify === "1" && "Notification" in window && Notification.permission === "granted";
+  $("#ckStatus").textContent = state.info.cookiesFile ? "✓ Đã có file cookies" : "Chưa có file";
+  $("#ytVer").textContent = state.info.ytdlp ? "Phiên bản " + state.info.ytdlp : "Chưa cài";
+  $("#pickDir").hidden = state.info.os !== "windows";
+  paintCookieMode();
+  dlg.showModal();
+};
+document.querySelectorAll("input[name=ck]").forEach((r) => r.onchange = paintCookieMode);
+// Xin quyền thông báo ngay khi bật (cần thao tác bấm của người dùng).
+$("#sNotify").onchange = async (e) => {
+  if (!e.target.checked) { localStorage.notify = "0"; return; }
+  if (!("Notification" in window)) { e.target.checked = false; toast("Trình duyệt này không hỗ trợ thông báo.", "err"); return; }
+  const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+  if (perm === "granted") { localStorage.notify = "1"; new Notification("GomVideo", { body: "Đã bật thông báo khi tải xong." }); }
+  else { e.target.checked = false; localStorage.notify = "0"; toast("Trình duyệt đã chặn thông báo. Bật lại trong biểu tượng ổ khoá cạnh thanh địa chỉ.", "err", 6000); }
+};
+$("#pickDir").onclick = async () => {
+  const r = await api("/api/pick-folder", {});
+  if (r.path) $("#sDir").value = r.path;
+};
+$("#ckUploadBtn").onclick = () => $("#ckUpload").click();
+$("#ckUpload").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    await api("/api/cookies", { text: await f.text() });
+    $("#ckStatus").textContent = "✓ Đã nạp " + f.name;
+    toast("Đã nạp cookies.txt", "ok");
+  } catch (err) { toast(err.message, "err", 6000); }
+  e.target.value = "";
+};
+$("#ckDelete").onclick = async () => { await api("/api/cookies", undefined, "DELETE"); $("#ckStatus").textContent = "Đã xoá file"; };
+$("#updateBtn").onclick = async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true; b.textContent = "Đang cập nhật…";
+  try {
+    const r = await api("/api/update", {});
+    $("#ytVer").textContent = "Phiên bản " + r.version;
+    toast(r.message || "Đã kiểm tra cập nhật", r.ok ? "ok" : "err", 5000);
+  } catch (err) { toast(err.message, "err"); }
+  b.disabled = false; b.textContent = "Cập nhật ngay";
+};
+$("#settingsForm").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "save") return;
+  try {
+    await api("/api/settings", {
+      downloadDir: $("#sDir").value,
+      subfolderByPlatform: $("#sSub").checked,
+      concurrency: Number($("#sConc").value),
+      useArchive: $("#sArch").checked,
+      noPlaylist: document.querySelector("input[name=pl]:checked").value === "1",
+      cookiesMode: document.querySelector("input[name=ck]:checked").value,
+      cookiesBrowser: $("#sBrowser").value,
+      dnsFix: $("#sDns").checked,
+      rateLimitMB: Number($("#sRate").value),
+    });
+    toast("Đã lưu cài đặt", "ok");
+    refresh();
+  } catch (err) { toast("Lỗi: " + err.message, "err"); }
+});
+</script>
+</body>
+</html>

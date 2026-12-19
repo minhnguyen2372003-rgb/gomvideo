@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# cmd.exe và Windows PowerShell cần kiểu xuống dòng CRLF
+*.bat text eol=crlf
+*.ps1 text eol=crlf
